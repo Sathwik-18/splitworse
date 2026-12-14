@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "126958232913",
+    "project_id": "splitworse-a2ea0",
+    "storage_bucket": "splitworse-a2ea0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:126958232913:android:f9221e98074b72f6735f70",
+        "android_client_info": {
+          "package_name": "com.splitworse.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "126958232913-o9a5n7rjlr9a6vv5ag9eufb3fj20i8he.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.splitworse.app",
+            "certificate_hash": "edca73101461e7b6928822204c97110c37071eb6"
+          }
+        },
+        {
+          "client_id": "126958232913-r3uhuq02qe8u2oi4tm2a43u14o4qu3c5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlF2tYviUoqAnn48ea1iDAHqZFwSDKMdk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "126958232913-r3uhuq02qe8u2oi4tm2a43u14o4qu3c5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

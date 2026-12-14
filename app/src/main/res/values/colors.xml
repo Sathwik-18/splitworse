@@ -1,0 +1,11 @@
+<resources>
+    <color name="brand_indigo">#111114</color>
+    <color name="canvas">#F4F3EE</color>
+    <!-- Launcher icon backgrounds, one per icon the user can pick (You → Appearance). -->
+    <color name="icon_bg_lime">#111114</color>
+    <color name="icon_bg_daylight">#F4F3EE</color>
+    <color name="icon_bg_ocean">#13254A</color>
+    <color name="icon_bg_sunset">#FF6B5E</color>
+    <color name="icon_bg_grape">#FFFFFF</color>
+    <color name="splash">#111114</color>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <!-- Only used for the split-second before Compose draws. The real theme lives in ui/theme. -->
+    <style name="Theme.Splitworse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+    </style>
+</resources>

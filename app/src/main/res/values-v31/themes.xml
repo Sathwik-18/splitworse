@@ -1,0 +1,8 @@
+<resources>
+    <!-- Android 12+: the system splash is plain navy with no icon; the logo then draws itself (ui/Intro.kt). -->
+    <style name="Theme.Splitworse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:windowSplashScreenBackground">@color/splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+    </style>
+</resources>

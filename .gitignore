@@ -1,0 +1,24 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+
+# Splitwise APK kept for reference analysis only, never commit
+/apk/
+
+# Firebase emulator / rules tests
+rules-test/node_modules/
+firebase-debug.log
+firestore-debug.log
+
+# Release signing key + passwords: NEVER commit. Back them up privately.
+/release-key/
+keystore.properties

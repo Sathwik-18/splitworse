@@ -1,0 +1,65 @@
+rules_version = '2';
+
+// Splitworse security rules. Firestore only ever holds encrypted ops plus the minimum
+// metadata needed to enforce these rules (which account is in which group).
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function groupPath(g) { return /databases/$(db)/documents/groups/$(g); }
+    function isMember(g) { return exists(/databases/$(db)/documents/groups/$(g)/members/$(me())); }
+
+    // Latest-version notice. Readable by any signed-in user; edited only in the Firebase console.
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Your own encrypted key backup. Nobody else can read or write it.
+    match /users/{uid} {
+      allow read, write: if signedIn() && uid == me();
+    }
+
+    match /groups/{g} {
+      allow read: if signedIn() && isMember(g);
+      allow create: if signedIn()
+        && request.resource.data.createdBy == me()
+        && request.resource.data.keys().hasOnly(['createdBy', 'createdAt', 'keyVersion']);
+      allow update: if signedIn() && isMember(g)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['keyVersion']);
+
+      // Membership. You can only ever add yourself:
+      //  - as the creator, in the same batch that creates the group, or
+      //  - with an invite id that exists in this group and hasn't expired.
+      match /members/{uid} {
+        allow read: if signedIn() && isMember(g);
+        allow create: if signedIn() && uid == me() && (
+          (!exists(groupPath(g)) && getAfter(groupPath(g)).data.createdBy == me())
+          || (request.resource.data.inviteId is string
+              && exists(/databases/$(db)/documents/groups/$(g)/invites/$(request.resource.data.inviteId))
+              && get(/databases/$(db)/documents/groups/$(g)/invites/$(request.resource.data.inviteId)).data.expiresAt > request.time)
+        );
+        // Any member can remove a member (or leave). Removed people can no longer read or write anything here.
+        allow delete: if signedIn() && isMember(g);
+        allow update: if false;
+      }
+
+      // Invites carry no key; the key travels only inside the invite code/QR.
+      match /invites/{inv} {
+        allow read: if signedIn() && isMember(g);
+        allow create: if signedIn() && isMember(g) && request.resource.data.createdBy == me();
+      }
+
+      // Encrypted change records. Append-only: never edited or deleted.
+      match /ops/{op} {
+        allow read: if signedIn() && isMember(g);
+        allow create: if signedIn() && isMember(g)
+          && request.resource.data.a == me()
+          && request.resource.data.t == request.time
+          && request.resource.data.keys().hasOnly(['a', 'kv', 'c', 't']);
+        allow update, delete: if false;
+      }
+    }
+  }
+}
