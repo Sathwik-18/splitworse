@@ -15,8 +15,8 @@ android {
         applicationId = "com.splitworse.app"
         minSdk = 28          // Android 9
         targetSdk = 37
-        versionCode = 17
-        versionName = "1.8.0"
+        versionCode = 20
+        versionName = "1.9.2"
         // Real phones only (drops emulator x86 builds): much smaller APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -399,7 +399,7 @@ private fun Group.lastActivity(): Long =
     maxOf(createdAt, expenses.values.maxOfOrNull { it.updatedAt } ?: 0L, payments.values.maxOfOrNull { it.createdAt } ?: 0L)
 
 @Composable
-private fun GroupRow(g: Group, me: String, first: Boolean, last: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun GroupRow(g: Group, me: String, first: Boolean, last: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val net = g.nets()[me] ?: 0L
     val (text, color) = youStatus(net, if (g.activeExpenses.isEmpty()) "no expenses yet" else "settled up")
     val people = g.members.values.count { !it.removed }

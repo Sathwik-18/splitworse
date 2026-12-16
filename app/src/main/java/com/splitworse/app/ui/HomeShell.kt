@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -71,11 +73,17 @@ fun HomeShell(
     onOpenExpense: (groupId: String, expenseId: String) -> Unit,
     onSignedOut: () -> Unit,
     onAppearance: () -> Unit = {},
+    onOpenPerson: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // Back on any other tab goes to Home first instead of closing the app.
+    androidx.activity.compose.BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
     var adding by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
+    // One blur source for every tab, so the floating glass tab bar can blur whatever scrolls under it.
+    val shellHaze = remember { dev.chrisbanes.haze.HazeState() }
 
+    CompositionLocalProvider(LocalHaze provides shellHaze) {
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalBottomBar provides 96.dp) {
             AnimatedContent(tab, transitionSpec = {
@@ -85,7 +93,7 @@ fun HomeShell(
                 when (t) {
                     Tab.HOME -> GroupsScreen(onOpenGroup = onOpenGroup, onNewGroup = onNewGroup, onJoin = onJoin)
                     Tab.ACTIVITY -> ActivityScreen(onBack = null, onOpenExpense = onOpenExpense, onOpenGroup = onOpenGroup)
-                    Tab.SEARCH -> SearchScreen(onBack = null, onOpenExpense = onOpenExpense)
+                    Tab.SEARCH -> SearchScreen(onBack = null, onOpenExpense = onOpenExpense, onOpenGroup = onOpenGroup, onOpenPerson = onOpenPerson)
                     Tab.YOU -> AccountScreen(onBack = null, onSignedOut = onSignedOut, onAppearance = onAppearance)
                 }
             }
@@ -97,6 +105,7 @@ fun HomeShell(
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
+    }
 
     if (adding) QuickAddSheet(
         onDismiss = { adding = false },
@@ -106,54 +115,81 @@ fun HomeShell(
     )
 }
 
+private val Slots = listOf(Tab.HOME, Tab.ACTIVITY, null, Tab.SEARCH, Tab.YOU)
+
+/**
+ * Floating liquid-glass tab bar. The selected tab sits in a glass droplet that flows to the
+ * next tab: its leading edge springs ahead and its trailing edge catches up, so it stretches
+ * and thins mid-way, like a drop of water sliding along the glass.
+ */
 @Composable
 private fun TabBar(current: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val app = LocalContext.current.app
     val state by app.repo.state.collectAsStateWithLifecycle()
     val unread = remember(state) { app.unreadCount() }
-    val barColor = Deep
-    Row(
-        modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)
-            .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(CircleShape).background(barColor)
-            .height(68.dp).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val dark = isAppDark()
+    val sel = if (dark) Accent else MaterialTheme.colorScheme.primary
+    LiquidGlass(
+        modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp).fillMaxWidth().height(68.dp),
+        radius = 34.dp, elevation = 20.dp, lensStrength = 11.dp,
     ) {
-        TabItem(Tab.HOME, current, onSelect)
-        TabItem(Tab.ACTIVITY, current, onSelect, dot = unread > 0)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp)) {
+            val w = maxWidth / Slots.size
+            val idx = Slots.indexOf(current)
+            val prev = remember { androidx.compose.runtime.mutableIntStateOf(idx) }
+            val right = idx >= prev.intValue
+            val fast = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.72f, stiffness = 900f)
+            val slow = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.8f, stiffness = 240f)
+            val l by androidx.compose.animation.core.animateDpAsState(w * idx, if (right) slow else fast, label = "dropL")
+            val r by androidx.compose.animation.core.animateDpAsState(w * (idx + 1), if (right) fast else slow, label = "dropR")
+            androidx.compose.runtime.SideEffect { prev.intValue = idx }
+            val stretch = ((r - l - w) / w).coerceIn(0f, 1.5f)
+            val drop = CircleShape
             Box(
-                Modifier.size(52.dp).pressable(onClick = onAdd).clip(CircleShape).background(Accent)
-                    .semantics { role = Role.Button },
-                contentAlignment = Alignment.Center,
-            ) { Icon(AppIcons.Plus, "Add", Modifier.size(26.dp), tint = OnAccent) }
+                Modifier.offset(x = l).width(r - l).fillMaxHeight()
+                    .graphicsLayer { scaleY = 1f - 0.14f * stretch }
+                    .clip(drop).background(sel.copy(alpha = if (dark) 0.16f else 0.12f))
+                    .glassRim(drop, strong = false),
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Slots.forEach { t ->
+                    if (t == null) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(52.dp).pressable(onClick = onAdd)
+                                .shadow(10.dp, CircleShape, spotColor = Accent, ambientColor = Accent)
+                                .clip(CircleShape).background(Accent).glassRim(CircleShape, onDark = true)
+                                .semantics { role = Role.Button },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(AppIcons.Plus, "Add", Modifier.size(26.dp), tint = OnAccent) }
+                    } else TabItem(t, current, sel, onSelect, dot = t == Tab.ACTIVITY && unread > 0)
+                }
+            }
         }
-        TabItem(Tab.SEARCH, current, onSelect)
-        TabItem(Tab.YOU, current, onSelect)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.TabItem(t: Tab, current: Tab, onSelect: (Tab) -> Unit, dot: Boolean = false) {
+private fun androidx.compose.foundation.layout.RowScope.TabItem(t: Tab, current: Tab, sel: Color, onSelect: (Tab) -> Unit, dot: Boolean = false) {
     val on = t == current
     val lift by animateFloatAsState(if (on) 1f else 0f, tween(220), label = "tab")
+    val off = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
-        Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(20.dp)).pressable { onSelect(t) }
+        Modifier.weight(1f).fillMaxHeight().clip(CircleShape).pressable { onSelect(t) }
             .semantics { selected = on; role = Role.Tab },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box {
             Icon(
-                t.icon, null, Modifier.size(23.dp).graphicsLayer { translationY = -2f * lift },
-                tint = if (on) Glow else Color.White.copy(alpha = 0.62f),
+                t.icon, null, Modifier.size(23.dp).graphicsLayer { translationY = -2f * lift; scaleX = 1f + 0.06f * lift; scaleY = 1f + 0.06f * lift },
+                tint = if (on) sel else off,
             )
             if (dot) Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(Coral))
         }
         Spacer(Modifier.height(3.dp))
         Text(
             t.label, fontSize = 11.sp, style = MaterialTheme.typography.labelSmall,
-            color = if (on) Glow else Color.White.copy(alpha = 0.62f),
+            color = if (on) sel else off,
         )
     }
 }

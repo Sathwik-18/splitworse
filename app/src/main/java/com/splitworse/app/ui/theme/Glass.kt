@@ -90,6 +90,8 @@ fun Modifier.glassChrome(state: HazeState): Modifier {
         tints = listOf(HazeTint(tint))
         blurRadius = 28.dp
         noiseFactor = 0f
+        // No hard bottom edge: the glass fades out, so content seems to slide under liquid.
+        mask = androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 0.72f to Color.Black, 1f to Color.Transparent)
     }
 }
 
@@ -103,11 +105,11 @@ fun GlassScaffold(
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val haze = remember { HazeState() }
+    val haze = LocalHaze.current ?: remember { HazeState() }
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
     // Default text/icon colour for everything on the screen (Material's Scaffold used to do this).
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalHaze provides haze) {
     Box(Modifier.fillMaxSize().background(Canvas)) {
         Box(Modifier.fillMaxSize().imePadding().hazeSource(haze)) {
             content(PaddingValues(top = barHeight + 8.dp))
@@ -116,11 +118,11 @@ fun GlassScaffold(
             .onSizeChanged { barHeight = with(density) { it.height.toDp() } })
         else Column(
             Modifier.fillMaxWidth().glassChrome(haze)
-                .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+                .onSizeChanged { barHeight = with(density) { it.height.toDp() } - 14.dp }
                 .statusBarsPadding(),
         ) {
             topBar()
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Spacer(Modifier.height(14.dp)) // the bar's glass melts away over these last 14dp
         }
         Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(20.dp)) { floatingActionButton() }
     }
@@ -201,8 +203,10 @@ fun PrimaryButton(
         modifier
             .pressable(enabled, onClick)
             .height(56.dp)
+            .then(if (enabled) Modifier.shadow(12.dp, CircleShape, spotColor = Accent, ambientColor = Accent) else Modifier)
             .clip(CircleShape)
             .background(bg)
+            .then(if (enabled) Modifier.glassRim(CircleShape, onDark = true) else Modifier)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -238,8 +242,8 @@ fun GlassPill(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: M
 @Composable
 fun GlassIconButton(icon: ImageVector, description: String, onClick: () -> Unit, badge: (@Composable () -> Unit)? = null) {
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.size(42.dp).pressable(onClick = onClick).clip(CircleShape).background(Panel),
+        LiquidGlass(
+            Modifier.size(42.dp).pressable(onClick = onClick), radius = 21.dp, elevation = 6.dp, lensStrength = 5.dp,
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, description, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurface)
@@ -277,7 +281,8 @@ val LocalBottomBar = staticCompositionLocalOf { 0.dp }
 fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val bg = Deep
     CompositionLocalProvider(LocalContentColor provides Color.White) {
-        Column(modifier.clip(RoundedCornerShape(28.dp)).background(bg).padding(22.dp), content = content)
+        val shape = RoundedCornerShape(28.dp)
+        Column(modifier.clip(shape).background(bg).glassRim(shape, onDark = true).padding(22.dp), content = content)
     }
 }
 

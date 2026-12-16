@@ -91,11 +91,20 @@ fun AppNav(openGroup: String? = null, coldStart: Boolean = false) {
                 onOpenExpense = { g, e -> nav.navigate("group/$g/expense/$e") },
                 onSignedOut = ::advance,
                 onAppearance = { nav.navigate("appearance") },
+                onOpenPerson = { nav.navigate("person/" + android.net.Uri.encode(it)) },
+            )
+        }
+        composable("person/{k}") { b ->
+            PersonScreen(
+                b.arguments!!.getString("k")!!,
+                onBack = { nav.popBackStack() },
+                onOpenExpense = { g, e -> nav.navigate("group/$g/expense/$e") },
+                onOpenGroup = { g -> nav.navigate("group/$g") },
             )
         }
         composable("appearance") { AppearanceScreen(onBack = { nav.popBackStack() }) }
         composable("search") {
-            SearchScreen(onBack = { nav.popBackStack() }, onOpenExpense = { g, e -> nav.navigate("group/$g/expense/$e") })
+            SearchScreen(onBack = { nav.popBackStack() }, onOpenExpense = { g, e -> nav.navigate("group/$g/expense/$e") }, onOpenGroup = { nav.navigate("group/$it") }, onOpenPerson = { nav.navigate("person/" + android.net.Uri.encode(it)) })
         }
         composable("group/{g}/charts") { b -> ChartsScreen(b.arguments!!.getString("g")!!, onBack = { nav.popBackStack() }) }
         composable("activity") {
